@@ -26,7 +26,7 @@ const NAV = [
   { to: "/stock", label: "Stok Oli", icon: Droplets, adminOnly: false, testid: "nav-stock" },
   { to: "/usage", label: "Input Pengeluaran", icon: ArrowUpCircle, adminOnly: true, testid: "nav-usage" },
   { to: "/additions", label: "Input Penambahan", icon: PackagePlus, adminOnly: true, testid: "nav-additions" },
-  { to: "/evaluation", label: "Evaluasi Mingguan", icon: BarChart3, adminOnly: false, testid: "nav-evaluation" },
+  { to: "/evaluation", label: "Evaluasi", icon: BarChart3, adminOnly: false, testid: "nav-evaluation" },
   { to: "/reports", label: "Laporan", icon: FileText, adminOnly: false, testid: "nav-reports" },
   { to: "/settings", label: "Pengaturan", icon: Settings, adminOnly: true, testid: "nav-settings" },
 ];

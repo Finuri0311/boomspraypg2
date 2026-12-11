@@ -1,76 +1,66 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "@/lib/recharts";
 import { apiGet } from "@/lib/api";
-import { formatLiter, formatNumber, MONTHS, WEEK_OPTIONS } from "@/lib/format";
-import type { EvaluationData, EvaluationOil, TodayResponse } from "@/lib/types";
+import { formatDate, formatLiter, formatNumber } from "@/lib/format";
+import type { EvaluationData, EvaluationOil } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
-import FilterSelect from "@/components/FilterSelect";
 import { DataError, DataSkeleton, EmptyState } from "@/components/States";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 
 export default function EvaluationPage() {
-  const today = useQuery({ queryKey: ["today"], queryFn: () => apiGet<TodayResponse>("/today") });
-  const serverDate = today.data?.date;
-
-  const [month, setMonth] = useState("");
-  const [year, setYear] = useState("");
-  const [week, setWeek] = useState("all");
-
-  useEffect(() => {
-    if (!serverDate) return;
-    const [y, m] = serverDate.split("-");
-    setYear((current) => current || y);
-    setMonth((current) => current || String(Number(m)));
-  }, [serverDate]);
-
-  const ready = Boolean(month && year);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const validRange = Boolean(startDate && endDate && startDate <= endDate);
   const query = useQuery({
-    queryKey: ["evaluation", year, month, week],
-    enabled: ready,
-    queryFn: () =>
-      apiGet<EvaluationData>(`/evaluation?year=${year}&month=${month}${week === "all" ? "" : `&week=${week}`}`),
+    queryKey: ["evaluation", startDate, endDate],
+    enabled: validRange,
+    queryFn: () => {
+      const params = new URLSearchParams({ start_date: startDate, end_date: endDate });
+      return apiGet<EvaluationData>(`/evaluation?${params.toString()}`);
+    },
   });
-
-  const thisYear = Number(year) || new Date().getFullYear();
-  const years = [0, 1, 2, 3].map((offset) => String(thisYear - offset));
-  const monthLabel = `${MONTHS[Number(month) - 1] ?? ""} ${year}`.trim();
+  const periodLabel = startDate && endDate ? `${formatDate(startDate)} - ${formatDate(endDate)}` : "";
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Evaluasi Mingguan"
-        subtitle="Grafik penggunaan oli per unit boom sprayer — data otomatis dari transaksi pengeluaran"
+        title="Evaluasi"
+        subtitle="Grafik penggunaan oli per unit boom sprayer berdasarkan rentang tanggal yang dipilih"
       />
 
       <Card className="border-slate-200 print:hidden">
         <CardContent className="flex flex-wrap items-end gap-3 py-4" data-testid="evaluation-filters">
-          <FilterSelect
-            label="Bulan"
-            value={month || "0"}
-            onChange={setMonth}
-            options={[{ value: "0", label: "Pilih Bulan" }, ...MONTHS.map((name, index) => ({ value: String(index + 1), label: name }))]}
-            testid="evaluation-filter-month"
-          />
-          <FilterSelect
-            label="Tahun"
-            value={year || "0"}
-            onChange={setYear}
-            options={[{ value: "0", label: "Pilih Tahun" }, ...years.map((y) => ({ value: y, label: y }))]}
-            testid="evaluation-filter-year"
-          />
-          <FilterSelect
-            label="Minggu"
-            value={week}
-            onChange={setWeek}
-            options={[{ value: "all", label: "Keseluruhan Bulan" }, ...WEEK_OPTIONS]}
-            testid="evaluation-filter-week"
-          />
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            Dari Tanggal
+            <Input
+              type="date"
+              value={startDate}
+              onChange={(event) => setStartDate(event.target.value)}
+              className="h-10 w-full sm:w-48"
+              data-testid="evaluation-filter-start-date"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            Sampai Tanggal
+            <Input
+              type="date"
+              value={endDate}
+              onChange={(event) => setEndDate(event.target.value)}
+              className="h-10 w-full sm:w-48"
+              data-testid="evaluation-filter-end-date"
+            />
+          </label>
         </CardContent>
       </Card>
 
-      {!ready || query.isPending ? (
+      {!startDate || !endDate ? (
+        <EmptyState message="Pilih tanggal mulai dan tanggal akhir untuk menampilkan evaluasi." />
+      ) : startDate > endDate ? (
+        <EmptyState message="Tanggal mulai tidak boleh melewati tanggal akhir." />
+      ) : query.isPending ? (
         <DataSkeleton className="h-96" />
       ) : query.isError ? (
         <DataError />
@@ -113,7 +103,7 @@ export default function EvaluationPage() {
                 <p className="text-3xl font-bold text-slate-900" data-testid="evaluation-grand-total">
                   {formatLiter(query.data.grand_total)}
                 </p>
-                <p className="mt-2 text-sm text-slate-500">Periode: {monthLabel}</p>
+                <p className="mt-2 text-sm text-slate-500">Periode: {periodLabel}</p>
               </CardContent>
             </Card>
           </div>

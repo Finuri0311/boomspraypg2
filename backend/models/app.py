@@ -4,7 +4,7 @@ Every response model here has a hand-written TS mirror in
 frontend/src/lib/types.ts — keep the two in sync in the same edit.
 """
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Literal
 from uuid import uuid4
 
@@ -211,9 +211,8 @@ class EvaluationOil(BaseModel):
 
 
 class EvaluationData(BaseModel):
-    year: int
-    month: int
-    week: int | None
+    start_date: date
+    end_date: date
     oils: list[EvaluationOil]
     highest: EvaluationRow | None
     lowest: EvaluationRow | None

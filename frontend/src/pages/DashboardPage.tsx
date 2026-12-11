@@ -15,6 +15,11 @@ import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis
 
 export default function DashboardPage() {
   const user = useAuth();
+  const todayLabel = new Date().toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
   const { data, isPending, isError } = useQuery({
     queryKey: ["dashboard"],
     queryFn: () => apiGet<DashboardData>("/dashboard"),
@@ -24,7 +29,14 @@ export default function DashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title="Dashboard"
-        subtitle={data ? `Ringkasan bulan ${data.month_label}` : "Ringkasan stok dan penggunaan oli"}
+        subtitle={
+          <>
+            <span className="block">{todayLabel}</span>
+            <span className="block">
+              {data ? `Ringkasan bulan ${data.month_label}` : "Ringkasan stok dan penggunaan oli"}
+            </span>
+          </>
+        }
         actions={
           user.role === "admin" ? (
             <>

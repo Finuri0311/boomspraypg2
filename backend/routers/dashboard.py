@@ -1,13 +1,14 @@
-"""Dashboard, evaluasi mingguan (3 grafik per jenis oli), dan tanggal server."""
+"""Dashboard, evaluasi rentang tanggal (3 grafik per jenis oli), dan tanggal server."""
 
-from fastapi import APIRouter, Depends, Query
+from datetime import date
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from lib.auth import get_current_user
 from lib.db import db
 from lib.dates import today_iso
 from lib.stock import (
     merged_history,
-    month_bounds,
     month_label,
     oil_types_computed,
 )
@@ -56,14 +57,15 @@ async def dashboard() -> DashboardData:
 
 @router.get("/evaluation", response_model=EvaluationData)
 async def evaluation(
-    year: int = Query(ge=2000, le=2100),
-    month: int = Query(ge=1, le=12),
-    week: int | None = Query(default=None, ge=1, le=5),
+    start_date: date = Query(),
+    end_date: date = Query(),
 ) -> EvaluationData:
-    start, end = month_bounds(year, month)
-    match: dict = {"status": "aktif", "date": {"$gte": start, "$lte": end}}
-    if week:
-        match["week_no"] = week
+    if start_date > end_date:
+        raise HTTPException(status_code=422, detail="Tanggal mulai tidak boleh melewati tanggal akhir")
+    match: dict = {
+        "status": "aktif",
+        "date": {"$gte": start_date.isoformat(), "$lte": end_date.isoformat()},
+    }
     units = await db.units.find({}, {"_id": 0}).sort("sort_order", 1).to_list(200)
     unit_codes = {u["id"]: u["code"] for u in units}
     oils = await db.oil_types.find({}, {"_id": 0}).sort("sort_order", 1).to_list(20)
@@ -103,4 +105,11 @@ async def evaluation(
         highest = EvaluationRow(unit_id=best_id, unit_code=unit_codes.get(best_id, best_id), total=round(combined[best_id], 3))
         lowest = EvaluationRow(unit_id=worst_id, unit_code=unit_codes.get(worst_id, worst_id), total=round(combined[worst_id], 3))
     grand = round(sum(total for totals in per_oil.values() for total in totals.values()), 3)
-    return EvaluationData(year=year, month=month, week=week, oils=eval_oils, highest=highest, lowest=lowest, grand_total=grand)
+    return EvaluationData(
+        start_date=start_date,
+        end_date=end_date,
+        oils=eval_oils,
+        highest=highest,
+        lowest=lowest,
+        grand_total=grand,
+    )

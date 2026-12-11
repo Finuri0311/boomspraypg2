@@ -118,9 +118,8 @@ export interface EvaluationOil {
 }
 
 export interface EvaluationData {
-  year: number;
-  month: number;
-  week: number | null;
+  start_date: string;
+  end_date: string;
   oils: EvaluationOil[];
   highest: EvaluationRow | null;
   lowest: EvaluationRow | null;
