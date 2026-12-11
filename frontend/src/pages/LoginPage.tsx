@@ -105,15 +105,6 @@ export default function LoginPage() {
             {login.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : "Masuk"}
           </Button>
         </form>
-        <div className="border-t border-slate-100 bg-slate-50 px-6 py-4 text-sm leading-relaxed text-slate-600">
-          <p className="font-semibold text-slate-700">Akun contoh:</p>
-          <p>
-            Admin: <span className="font-mono font-medium text-slate-800">admin / admin123</span>
-          </p>
-          <p>
-            Supervisor: <span className="font-mono font-medium text-slate-800">supervisor / supervisor123</span>
-          </p>
-        </div>
       </div>
     </div>
   );
