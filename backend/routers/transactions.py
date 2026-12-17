@@ -136,7 +136,7 @@ async def list_usages(
     oil_type_id: str | None = None,
     week: int | None = Query(default=None, ge=1, le=5),
 ) -> list[Usage]:
-    query: dict = {}
+    query: dict = {"status": "aktif"}
     date_q = _date_query(date_from, date_to)
     if date_q:
         query["date"] = date_q

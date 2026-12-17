@@ -38,7 +38,6 @@ export default function UsagePage() {
   const [form, setForm] = useState<UsageFields>({ date: "", week: "1", unitId: "", oilId: "", quantity: "", reason: "" });
   const [filters, setFilters] = useState({ dateFrom: "", dateTo: "", oilId: "all", unitId: "all" });
   const [editTarget, setEditTarget] = useState<Usage | null>(null);
-  const [voidTarget, setVoidTarget] = useState<Usage | null>(null);
 
   const serverDate = today.data?.date;
   useEffect(() => {
@@ -82,16 +81,6 @@ export default function UsagePage() {
       invalidateStockQueries(queryClient);
     },
     onError: (error) => toast.error("Gagal menyimpan", { description: formatApiError(error) }),
-  });
-
-  const voidTx = useMutation({
-    mutationFn: (id: string) => apiDelete<Usage>(`/usages/${id}`),
-    onSuccess: () => {
-      toast.success("Transaksi berhasil dibatalkan", { description: "Stok oli dikembalikan otomatis." });
-      setVoidTarget(null);
-      invalidateStockQueries(queryClient);
-    },
-    onError: (error) => toast.error("Gagal membatalkan", { description: formatApiError(error) }),
   });
 
   function handleSubmit() {
@@ -335,28 +324,16 @@ export default function UsagePage() {
                       </TableCell>
                       <TableCell>
                         {usage.status === "aktif" ? (
-                          <div className="flex gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-9"
-                              onClick={() => setEditTarget(usage)}
-                              data-testid={`usage-edit-button-${usage.id}`}
-                            >
-                              <Pencil className="h-4 w-4" />
-                              Edit
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-9 border-red-200 text-red-700 hover:bg-red-50"
-                              onClick={() => setVoidTarget(usage)}
-                              data-testid={`usage-void-button-${usage.id}`}
-                            >
-                              <Undo2 className="h-4 w-4" />
-                              Batalkan
-                            </Button>
-                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-9"
+                            onClick={() => setEditTarget(usage)}
+                            data-testid={`usage-edit-button-${usage.id}`}
+                          >
+                            <Pencil className="h-4 w-4" />
+                            Edit
+                          </Button>
                         ) : (
                           <span className="text-slate-400">-</span>
                         )}
@@ -379,20 +356,6 @@ export default function UsagePage() {
           onClose={() => setEditTarget(null)}
         />
       ) : null}
-
-      <ConfirmDialog
-        open={!!voidTarget}
-        onOpenChange={(open) => !open && setVoidTarget(null)}
-        title="Batalkan transaksi ini?"
-        description={
-          voidTarget
-            ? `Pengeluaran ${voidTarget.oil_type_name} sebanyak ${formatLiter(voidTarget.quantity)} untuk unit ${voidTarget.unit_code} akan dibatalkan dan stok dikembalikan otomatis. Riwayat tetap tersimpan.`
-            : ""
-        }
-        confirmLabel="Ya, Batalkan"
-        isPending={voidTx.isPending}
-        onConfirm={() => voidTarget && voidTx.mutate(voidTarget.id)}
-      />
     </div>
   );
 }
@@ -409,6 +372,7 @@ function EditUsageDialog({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const [confirmVoid, setConfirmVoid] = useState(false);
   const [fields, setFields] = useState<UsageFields>({
     date: usage.date,
     week: String(usage.week_no),
@@ -436,6 +400,18 @@ function EditUsageDialog({
     onError: (error) => toast.error("Gagal menyimpan", { description: formatApiError(error) }),
   });
 
+  const voidTx = useMutation({
+    mutationFn: () => apiDelete<Usage>(`/usages/${usage.id}`),
+    onSuccess: () => {
+      toast.success("Transaksi berhasil dibatalkan", {
+        description: "Stok oli dikembalikan otomatis dan transaksi tidak lagi muncul di riwayat.",
+      });
+      invalidateStockQueries(queryClient);
+      onClose();
+    },
+    onError: (error) => toast.error("Gagal membatalkan", { description: formatApiError(error) }),
+  });
+
   const selectedOil = oils.find((oil) => oil.id === fields.oilId);
   const overStock = !!selectedOil && Number(fields.quantity) > selectedOil.current_stock;
 
@@ -452,7 +428,9 @@ function EditUsageDialog({
             if (fields.date && fields.unitId && fields.oilId && Number(fields.quantity) > 0 && fields.reason.trim().length >= 3 && !overStock) {
               update.mutate();
             } else {
-              toast.warning("Data belum lengkap", { description: "Periksa kembali isi formulir (keperluan min. 3 karakter, jumlah tidak boleh melebihi stok)." });
+              toast.warning("Data belum lengkap", {
+                description: "Periksa kembali isi formulir (keperluan min. 3 karakter, jumlah tidak boleh melebihi stok).",
+              });
             }
           }}
           data-testid="usage-edit-form"
@@ -541,10 +519,38 @@ function EditUsageDialog({
               data-testid="usage-edit-input-reason"
             />
           </div>
-          <Button type="submit" size="lg" className="h-12 w-full text-base font-bold" disabled={update.isPending} data-testid="usage-edit-submit-button">
-            {update.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : "Simpan Data"}
-          </Button>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 border-red-200 text-red-700 hover:bg-red-50"
+              onClick={() => setConfirmVoid(true)}
+              disabled={update.isPending || voidTx.isPending}
+              data-testid={`usage-void-button-${usage.id}`}
+            >
+              <Undo2 className="h-4 w-4" />
+              Batalkan
+            </Button>
+            <Button
+              type="submit"
+              size="lg"
+              className="h-12 text-base font-bold sm:min-w-40"
+              disabled={update.isPending || voidTx.isPending}
+              data-testid="usage-edit-submit-button"
+            >
+              {update.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : "Simpan Data"}
+            </Button>
+          </div>
         </form>
+        <ConfirmDialog
+          open={confirmVoid}
+          onOpenChange={setConfirmVoid}
+          title="Batalkan transaksi ini?"
+          description={`Pengeluaran ${usage.oil_type_name} sebanyak ${formatLiter(usage.quantity)} untuk unit ${usage.unit_code} akan dibatalkan dan stok dikembalikan otomatis. Transaksi tidak lagi ditampilkan di riwayat.`}
+          confirmLabel="Ya, Batalkan"
+          isPending={voidTx.isPending}
+          onConfirm={() => voidTx.mutate()}
+        />
       </DialogContent>
     </Dialog>
   );
