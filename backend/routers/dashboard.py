@@ -59,6 +59,8 @@ async def dashboard() -> DashboardData:
 async def evaluation(
     start_date: date = Query(),
     end_date: date = Query(),
+    unit_id: str | None = None,
+    oil_type_id: str | None = None,
 ) -> EvaluationData:
     if start_date > end_date:
         raise HTTPException(status_code=422, detail="Tanggal mulai tidak boleh melewati tanggal akhir")
@@ -66,6 +68,10 @@ async def evaluation(
         "status": "aktif",
         "date": {"$gte": start_date.isoformat(), "$lte": end_date.isoformat()},
     }
+    if unit_id:
+        match["unit_id"] = unit_id
+    if oil_type_id:
+        match["oil_type_id"] = oil_type_id
     units = await db.units.find({}, {"_id": 0}).sort("sort_order", 1).to_list(200)
     unit_codes = {u["id"]: u["code"] for u in units}
     oils = await db.oil_types.find({}, {"_id": 0}).sort("sort_order", 1).to_list(20)
@@ -79,7 +85,7 @@ async def evaluation(
     for row in agg:
         per_oil.setdefault(row["_id"]["oil"], {})[row["_id"]["unit"]] = round(row["total"], 3)
     eval_oils: list[EvaluationOil] = []
-    combined: dict[str, float] = {}
+    candidates: list[tuple[float, dict, str]] = []
     for oil in oils:
         unit_totals = per_oil.get(oil["id"], {})
         rows = sorted(
@@ -96,14 +102,25 @@ async def evaluation(
                 rows=rows,
             )
         )
-        for r in rows:
-            combined[r.unit_id] = combined.get(r.unit_id, 0.0) + r.total
+        candidates.extend((r.total, oil, r.unit_id) for r in rows)
     highest = lowest = None
-    if combined:
-        best_id = max(combined, key=combined.get)  # type: ignore[arg-type]
-        worst_id = min(combined, key=combined.get)  # type: ignore[arg-type]
-        highest = EvaluationRow(unit_id=best_id, unit_code=unit_codes.get(best_id, best_id), total=round(combined[best_id], 3))
-        lowest = EvaluationRow(unit_id=worst_id, unit_code=unit_codes.get(worst_id, worst_id), total=round(combined[worst_id], 3))
+    if candidates:
+        highest_total, highest_oil, highest_unit = max(candidates, key=lambda row: row[0])
+        lowest_total, lowest_oil, lowest_unit = min(candidates, key=lambda row: row[0])
+        highest = EvaluationRow(
+            unit_id=highest_unit,
+            unit_code=unit_codes.get(highest_unit, highest_unit),
+            total=round(highest_total, 3),
+            oil_type_id=highest_oil["id"],
+            oil_type_name=highest_oil["name"],
+        )
+        lowest = EvaluationRow(
+            unit_id=lowest_unit,
+            unit_code=unit_codes.get(lowest_unit, lowest_unit),
+            total=round(lowest_total, 3),
+            oil_type_id=lowest_oil["id"],
+            oil_type_name=lowest_oil["name"],
+        )
     grand = round(sum(total for totals in per_oil.values() for total in totals.values()), 3)
     return EvaluationData(
         start_date=start_date,

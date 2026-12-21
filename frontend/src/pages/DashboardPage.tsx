@@ -4,7 +4,7 @@ import { ArrowUpCircle, PackagePlus } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatDate, formatLiter, formatNumber } from "@/lib/format";
-import type { DashboardData } from "@/lib/types";
+import type { DashboardData, TodayResponse } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
 import { DataError, DataSkeleton, EmptyState } from "@/components/States";
 import { StatusBadge, TxStatusBadge, TxTypeBadge } from "@/components/Badges";
@@ -15,11 +15,15 @@ import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis
 
 export default function DashboardPage() {
   const user = useAuth();
-  const todayLabel = new Date().toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  const today = useQuery({ queryKey: ["today"], queryFn: () => apiGet<TodayResponse>("/today") });
+  const todayLabel = today.data
+    ? `Hari ini, ${new Date(`${today.data.date}T00:00:00`).toLocaleDateString("id-ID", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })}`
+    : "Hari ini";
   const { data, isPending, isError } = useQuery({
     queryKey: ["dashboard"],
     queryFn: () => apiGet<DashboardData>("/dashboard"),

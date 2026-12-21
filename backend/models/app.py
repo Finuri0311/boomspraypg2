@@ -130,7 +130,6 @@ class AdditionUpdate(BaseModel):
 class Usage(BaseModel):
     id: str = Field(default_factory=new_id)
     date: str = Field(pattern=DATE_PATTERN)
-    week_no: int = Field(ge=1, le=5)
     unit_id: str
     unit_code: str = ""
     oil_type_id: str
@@ -146,7 +145,6 @@ class Usage(BaseModel):
 
 class UsageCreate(BaseModel):
     date: str = Field(pattern=DATE_PATTERN)
-    week_no: int = Field(ge=1, le=5)
     unit_id: str
     oil_type_id: str
     quantity: float = Field(gt=0)
@@ -155,7 +153,6 @@ class UsageCreate(BaseModel):
 
 class UsageUpdate(BaseModel):
     date: str | None = Field(default=None, pattern=DATE_PATTERN)
-    week_no: int | None = Field(default=None, ge=1, le=5)
     unit_id: str | None = None
     oil_type_id: str | None = None
     quantity: float | None = Field(default=None, gt=0)
@@ -200,6 +197,8 @@ class EvaluationRow(BaseModel):
     unit_id: str
     unit_code: str
     total: float
+    oil_type_id: str | None = None
+    oil_type_name: str | None = None
 
 
 class EvaluationOil(BaseModel):
@@ -222,7 +221,6 @@ class EvaluationData(BaseModel):
 class RecapRow(BaseModel):
     id: str
     date: str
-    week_no: int
     unit_id: str
     unit_code: str = ""
     oil_type_id: str

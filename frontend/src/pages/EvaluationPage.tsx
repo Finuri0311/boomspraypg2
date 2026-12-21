@@ -3,22 +3,29 @@ import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "@/lib/recharts";
 import { apiGet } from "@/lib/api";
 import { formatDate, formatLiter, formatNumber } from "@/lib/format";
-import type { EvaluationData, EvaluationOil } from "@/lib/types";
+import type { EvaluationData, EvaluationOil, OilType, Unit } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
 import { DataError, DataSkeleton, EmptyState } from "@/components/States";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import FilterSelect from "@/components/FilterSelect";
 
 export default function EvaluationPage() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [unitId, setUnitId] = useState("all");
+  const [oilId, setOilId] = useState("all");
+  const units = useQuery({ queryKey: ["units"], queryFn: () => apiGet<Unit[]>("/units") });
+  const oils = useQuery({ queryKey: ["oil-types"], queryFn: () => apiGet<OilType[]>("/oil-types") });
   const validRange = Boolean(startDate && endDate && startDate <= endDate);
   const query = useQuery({
-    queryKey: ["evaluation", startDate, endDate],
+    queryKey: ["evaluation", startDate, endDate, unitId, oilId],
     enabled: validRange,
     queryFn: () => {
       const params = new URLSearchParams({ start_date: startDate, end_date: endDate });
+      if (unitId !== "all") params.set("unit_id", unitId);
+      if (oilId !== "all") params.set("oil_type_id", oilId);
       return apiGet<EvaluationData>(`/evaluation?${params.toString()}`);
     },
   });
@@ -43,6 +50,26 @@ export default function EvaluationPage() {
               data-testid="evaluation-filter-start-date"
             />
           </label>
+          <FilterSelect
+            label="Unit"
+            value={unitId}
+            onChange={setUnitId}
+            options={[
+              { value: "all", label: "Semua Unit" },
+              ...(units.data ?? []).map((unit) => ({ value: unit.id, label: unit.code })),
+            ]}
+            testid="evaluation-filter-unit"
+          />
+          <FilterSelect
+            label="Jenis Oli"
+            value={oilId}
+            onChange={setOilId}
+            options={[
+              { value: "all", label: "Semua Jenis Oli" },
+              ...(oils.data ?? []).map((oil) => ({ value: oil.id, label: oil.name })),
+            ]}
+            testid="evaluation-filter-oil"
+          />
           <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
             Sampai Tanggal
             <Input
@@ -71,12 +98,13 @@ export default function EvaluationPage() {
           <div className="grid gap-4 md:grid-cols-3" data-testid="evaluation-summary">
             <Card className="border-slate-200">
               <CardHeader className="pb-2">
-                <CardDescription>Unit Penggunaan Tertinggi</CardDescription>
+                <CardDescription>Penggunaan Tertinggi</CardDescription>
               </CardHeader>
               <CardContent>
                 <p className="text-3xl font-bold text-slate-900" data-testid="evaluation-highest-unit">
                   {query.data.highest?.unit_code ?? "-"}
                 </p>
+                {query.data.highest ? <p className="mt-1 text-sm text-slate-600">{query.data.highest.oil_type_name}</p> : null}
                 <Badge variant="outline" className="mt-2 text-sm font-semibold text-slate-700">
                   {formatLiter(query.data.highest?.total ?? 0)}
                 </Badge>
@@ -84,12 +112,13 @@ export default function EvaluationPage() {
             </Card>
             <Card className="border-slate-200">
               <CardHeader className="pb-2">
-                <CardDescription>Unit Penggunaan Terendah</CardDescription>
+                <CardDescription>Penggunaan Terendah</CardDescription>
               </CardHeader>
               <CardContent>
                 <p className="text-3xl font-bold text-slate-900" data-testid="evaluation-lowest-unit">
                   {query.data.lowest?.unit_code ?? "-"}
                 </p>
+                {query.data.lowest ? <p className="mt-1 text-sm text-slate-600">{query.data.lowest.oil_type_name}</p> : null}
                 <Badge variant="outline" className="mt-2 text-sm font-semibold text-slate-700">
                   {formatLiter(query.data.lowest?.total ?? 0)}
                 </Badge>
@@ -97,7 +126,7 @@ export default function EvaluationPage() {
             </Card>
             <Card className="border-slate-200">
               <CardHeader className="pb-2">
-                <CardDescription>Total Penggunaan Seluruh Unit</CardDescription>
+                <CardDescription>Total Penggunaan Sesuai Filter</CardDescription>
               </CardHeader>
               <CardContent>
                 <p className="text-3xl font-bold text-slate-900" data-testid="evaluation-grand-total">

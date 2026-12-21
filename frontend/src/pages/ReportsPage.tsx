@@ -1,9 +1,18 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, FileSpreadsheet, Printer, Search } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "@/lib/recharts";
 import { toast } from "sonner";
 import { apiDownload, apiGet } from "@/lib/api";
-import { formatApiError, formatDate, formatDateTime, formatLiter, formatNumber, MONTHS, WEEK_OPTIONS, weekLabel } from "@/lib/format";
+import { formatApiError, formatDate, formatDateTime, formatLiter, formatNumber } from "@/lib/format";
 import type { HistoryPage, OilType, StockRecap, TodayResponse, Unit, UsageRecap } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
 import FilterSelect from "@/components/FilterSelect";
@@ -51,25 +60,16 @@ function useServerDate() {
   return today.data?.date;
 }
 
-function usePeriodDefaults() {
+function useDateRangeDefaults() {
   const serverDate = useServerDate();
-  const [month, setMonth] = useState("");
-  const [year, setYear] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   useEffect(() => {
     if (!serverDate) return;
-    const [y, m] = serverDate.split("-");
-    setYear((current) => current || y);
-    setMonth((current) => current || String(Number(m)));
+    setStartDate((current) => current || `${serverDate.slice(0, 7)}-01`);
+    setEndDate((current) => current || serverDate);
   }, [serverDate]);
-  return { month, setMonth, year, setYear };
-}
-
-function usePeriodOptions(year: string) {
-  const thisYear = Number(year) || new Date().getFullYear();
-  return {
-    months: MONTHS.map((name, index) => ({ value: String(index + 1), label: name })),
-    years: [0, 1, 2, 3].map((offset) => ({ value: String(thisYear - offset), label: String(thisYear - offset) })),
-  };
+  return { startDate, setStartDate, endDate, setEndDate };
 }
 
 function useOilUnitOptions() {
@@ -101,35 +101,31 @@ function PrintHeader({ title, subtitle }: { title: string; subtitle: string }) {
 
 // ------------------------------------------------------------------ rekap penggunaan
 function UsageRecapTab() {
-  const { month, setMonth, year, setYear } = usePeriodDefaults();
-  const { months, years } = usePeriodOptions(year);
+  const { startDate, setStartDate, endDate, setEndDate } = useDateRangeDefaults();
   const { oilOptions, unitOptions } = useOilUnitOptions();
-  const [week, setWeek] = useState("all");
   const [unitId, setUnitId] = useState("all");
   const [oilId, setOilId] = useState("all");
 
-  const ready = Boolean(month && year);
+  const ready = Boolean(startDate && endDate && startDate <= endDate);
   const recap = useQuery({
-    queryKey: ["recap", year, month, week, unitId, oilId],
+    queryKey: ["recap", startDate, endDate, unitId, oilId],
     enabled: ready,
     queryFn: () => {
-      const params = new URLSearchParams({ year, month });
-      if (week !== "all") params.set("week", week);
+      const params = new URLSearchParams({ start_date: startDate, end_date: endDate });
       if (unitId !== "all") params.set("unit_id", unitId);
       if (oilId !== "all") params.set("oil_type_id", oilId);
       return apiGet<UsageRecap>(`/reports/usage-recap?${params.toString()}`);
     },
   });
 
-  const periodLabel = `${MONTHS[Number(month) - 1] ?? ""} ${year}` + (week !== "all" ? ` — ${weekLabel(Number(week))}` : " — Keseluruhan Bulan");
+  const periodLabel = `${formatDate(startDate)} - ${formatDate(endDate)}`;
 
   const download = useMutation({
     mutationFn: async () => {
-      const params = new URLSearchParams({ type: "usage", year, month });
-      if (week !== "all") params.set("week", week);
+      const params = new URLSearchParams({ type: "usage", start_date: startDate, end_date: endDate });
       if (unitId !== "all") params.set("unit_id", unitId);
       if (oilId !== "all") params.set("oil_type_id", oilId);
-      await apiDownload(`/reports/export.xlsx?${params.toString()}`, `rekap-penggunaan-${year}-${String(month).padStart(2, "0")}.xlsx`);
+      await apiDownload(`/reports/export.xlsx?${params.toString()}`, `rekap-penggunaan-${startDate}-sampai-${endDate}.xlsx`);
     },
     onSuccess: () => toast.success("File Excel berhasil diunduh"),
     onError: (error) => toast.error("Gagal mengunduh", { description: formatApiError(error) }),
@@ -140,27 +136,14 @@ function UsageRecapTab() {
       <PrintHeader title="Rekapitulasi Penggunaan Oli" subtitle={`Periode: ${periodLabel}`} />
       <Card className="border-slate-200 print:hidden">
         <CardContent className="flex flex-wrap items-end gap-3 py-4" data-testid="recap-usage-filters">
-          <FilterSelect
-            label="Bulan"
-            value={month || "0"}
-            onChange={setMonth}
-            options={[{ value: "0", label: "Pilih Bulan" }, ...months]}
-            testid="filter-month"
-          />
-          <FilterSelect
-            label="Tahun"
-            value={year || "0"}
-            onChange={setYear}
-            options={[{ value: "0", label: "Pilih Tahun" }, ...years]}
-            testid="filter-year"
-          />
-          <FilterSelect
-            label="Minggu"
-            value={week}
-            onChange={setWeek}
-            options={[{ value: "all", label: "Keseluruhan Bulan" }, ...WEEK_OPTIONS]}
-            testid="filter-week"
-          />
+          <div className="space-y-1.5">
+            <Label className="text-sm font-semibold text-slate-700">Dari Tanggal</Label>
+            <Input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} className="h-11 text-base" data-testid="filter-start-date" />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-sm font-semibold text-slate-700">Sampai Tanggal</Label>
+            <Input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} className="h-11 text-base" data-testid="filter-end-date" />
+          </div>
           <FilterSelect label="Unit" value={unitId} onChange={setUnitId} options={unitOptions} testid="filter-unit" />
           <FilterSelect label="Jenis Oli" value={oilId} onChange={setOilId} options={oilOptions} testid="filter-oil" />
           <Button variant="outline" size="lg" className="gap-2" onClick={() => download.mutate()} disabled={download.isPending} data-testid="export-excel-button">
@@ -169,12 +152,16 @@ function UsageRecapTab() {
           </Button>
           <Button variant="outline" size="lg" className="gap-2" onClick={() => window.print()} data-testid="print-report-button">
             <Printer className="h-5 w-5" />
-            Cetak Laporan
+            Export PDF
           </Button>
         </CardContent>
       </Card>
 
-      {!ready || recap.isPending ? (
+      {!startDate || !endDate ? (
+        <EmptyState message="Pilih tanggal mulai dan tanggal akhir untuk menampilkan laporan." />
+      ) : startDate > endDate ? (
+        <EmptyState message="Tanggal mulai tidak boleh melewati tanggal akhir." />
+      ) : recap.isPending ? (
         <DataSkeleton className="h-72" />
       ) : recap.isError || !recap.data ? (
         <DataError />
@@ -188,7 +175,6 @@ function UsageRecapTab() {
                 <Table className="table-green" data-testid="recap-usage-table">
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Minggu</TableHead>
                       <TableHead>Tanggal</TableHead>
                       <TableHead>Unit</TableHead>
                       <TableHead>Jenis Oli</TableHead>
@@ -199,7 +185,6 @@ function UsageRecapTab() {
                   <TableBody>
                     {recap.data.rows.map((row) => (
                       <TableRow key={row.id} data-testid={`recap-usage-row-${row.id}`}>
-                        <TableCell>Minggu {row.week_no}</TableCell>
                         <TableCell className="whitespace-nowrap">{formatDate(row.date)}</TableCell>
                         <TableCell className="font-semibold">{row.unit_code}</TableCell>
                         <TableCell>{row.oil_type_name}</TableCell>
@@ -225,11 +210,61 @@ function UsageRecapTab() {
                     Total Keseluruhan: {formatLiter(recap.data.grand_total)}
                   </p>
                 </div>
+                <UsageRecapCharts recap={recap.data} />
               </div>
             )}
           </CardContent>
         </Card>
       )}
+    </div>
+  );
+}
+
+function UsageRecapCharts({ recap }: { recap: UsageRecap }) {
+  const charts = recap.totals
+    .filter((oil) => oil.total > 0)
+    .map((oil) => {
+      const byUnit = new Map<string, number>();
+      recap.rows
+        .filter((row) => row.oil_type_id === oil.oil_type_id)
+        .forEach((row) => byUnit.set(row.unit_code, (byUnit.get(row.unit_code) ?? 0) + row.quantity));
+      return {
+        oil,
+        rows: [...byUnit].map(([unit, liter]) => ({ unit, liter })),
+      };
+    });
+
+  if (charts.length === 0) return null;
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2" data-testid="recap-usage-charts">
+      {charts.map(({ oil, rows }) => (
+        <Card key={oil.oil_type_id} className="break-inside-avoid border-slate-200">
+          <CardContent className="pt-5">
+            <h3 className="mb-2 font-semibold text-slate-800">{oil.name} — Penggunaan per Unit</h3>
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={rows} margin={{ top: 8, right: 12, left: 8, bottom: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <XAxis dataKey="unit" tick={{ fontSize: 12, fill: "#334155" }} stroke="#94A3B8" />
+                  <YAxis
+                    tick={{ fontSize: 12, fill: "#334155" }}
+                    stroke="#94A3B8"
+                    tickFormatter={(value: number) => `${value} L`}
+                    width={52}
+                  />
+                  <Tooltip
+                    formatter={(value: number) => [`${formatNumber(value)} Liter`, "Penggunaan"]}
+                    cursor={{ fill: "#F1F5F9" }}
+                    contentStyle={{ borderRadius: 8, border: "1px solid #E2E8F0" }}
+                  />
+                  <Bar dataKey="liter" name={oil.name} fill={oil.color} radius={[4, 4, 0, 0]} maxBarSize={64} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
     </div>
   );
 }

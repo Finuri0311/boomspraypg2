@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Pencil, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { apiDelete, apiGet, apiPost, apiPut } from "@/lib/api";
-import { formatApiError, formatDate, formatLiter, WEEK_OPTIONS } from "@/lib/format";
+import { formatApiError, formatDate, formatLiter } from "@/lib/format";
 import { invalidateStockQueries } from "@/lib/keys";
 import type { OilType, TodayResponse, Unit, Usage } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
@@ -22,7 +22,6 @@ import { Textarea } from "@/components/ui/textarea";
 
 interface UsageFields {
   date: string;
-  week: string;
   unitId: string;
   oilId: string;
   quantity: string;
@@ -35,7 +34,7 @@ export default function UsagePage() {
   const oils = useQuery({ queryKey: ["oil-types"], queryFn: () => apiGet<OilType[]>("/oil-types") });
   const units = useQuery({ queryKey: ["units"], queryFn: () => apiGet<Unit[]>("/units") });
 
-  const [form, setForm] = useState<UsageFields>({ date: "", week: "1", unitId: "", oilId: "", quantity: "", reason: "" });
+  const [form, setForm] = useState<UsageFields>({ date: "", unitId: "", oilId: "", quantity: "", reason: "" });
   const [filters, setFilters] = useState({ dateFrom: "", dateTo: "", oilId: "all", unitId: "all" });
   const [editTarget, setEditTarget] = useState<Usage | null>(null);
 
@@ -69,7 +68,6 @@ export default function UsagePage() {
     mutationFn: () =>
       apiPost<Usage>("/usages", {
         date: form.date,
-        week_no: Number(form.week),
         unit_id: form.unitId,
         oil_type_id: form.oilId,
         quantity: quantity,
@@ -85,7 +83,7 @@ export default function UsagePage() {
 
   function handleSubmit() {
     if (!form.date || !form.unitId || !form.oilId || form.quantity === "") {
-      toast.warning("Lengkapi data", { description: "Tanggal, minggu, unit, jenis oli, dan jumlah wajib diisi." });
+      toast.warning("Lengkapi data", { description: "Tanggal, unit, jenis oli, dan jumlah wajib diisi." });
       return;
     }
     if (!(quantity > 0)) {
@@ -140,21 +138,6 @@ export default function UsagePage() {
                     data-testid="usage-input-date"
                     required
                   />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-sm font-semibold text-slate-700">Minggu Ke-</Label>
-                  <Select value={form.week} onValueChange={(value: string) => setForm((current) => ({ ...current, week: value }))}>
-                    <SelectTrigger className="h-11 w-full text-base" data-testid="usage-select-week">
-                      <SelectValue>{(v: string | null) => (v ? `Minggu ${v}` : "Pilih minggu")}</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {WEEK_OPTIONS.map((week) => (
-                        <SelectItem key={week.value} value={week.value}>
-                          {week.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-sm font-semibold text-slate-700">Unit</Label>
@@ -296,7 +279,6 @@ export default function UsagePage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Tanggal</TableHead>
-                    <TableHead>Minggu</TableHead>
                     <TableHead>Unit</TableHead>
                     <TableHead>Jenis Oli</TableHead>
                     <TableHead>Jumlah</TableHead>
@@ -309,7 +291,6 @@ export default function UsagePage() {
                   {(list.data ?? []).map((usage) => (
                     <TableRow key={usage.id} data-testid={`usage-row-${usage.id}`}>
                       <TableCell className="whitespace-nowrap">{formatDate(usage.date)}</TableCell>
-                      <TableCell>Minggu {usage.week_no}</TableCell>
                       <TableCell className="font-semibold">{usage.unit_code}</TableCell>
                       <TableCell>{usage.oil_type_name}</TableCell>
                       <TableCell className="font-semibold">{formatLiter(usage.quantity)}</TableCell>
@@ -375,7 +356,6 @@ function EditUsageDialog({
   const [confirmVoid, setConfirmVoid] = useState(false);
   const [fields, setFields] = useState<UsageFields>({
     date: usage.date,
-    week: String(usage.week_no),
     unitId: usage.unit_id,
     oilId: usage.oil_type_id,
     quantity: String(usage.quantity),
@@ -386,7 +366,6 @@ function EditUsageDialog({
     mutationFn: () =>
       apiPut<Usage>(`/usages/${usage.id}`, {
         date: fields.date,
-        week_no: Number(fields.week),
         unit_id: fields.unitId,
         oil_type_id: fields.oilId,
         quantity: Number(fields.quantity),
@@ -445,21 +424,6 @@ function EditUsageDialog({
                 className="h-11 text-base"
                 data-testid="usage-edit-input-date"
               />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-sm font-semibold text-slate-700">Minggu Ke-</Label>
-              <Select value={fields.week} onValueChange={(value: string) => setFields((current) => ({ ...current, week: value }))}>
-                <SelectTrigger className="h-11 w-full text-base" data-testid="usage-edit-select-week">
-                  <SelectValue>{(v: string | null) => (v ? `Minggu ${v}` : "Pilih minggu")}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {WEEK_OPTIONS.map((week) => (
-                    <SelectItem key={week.value} value={week.value}>
-                      {week.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
             </div>
             <div className="space-y-1.5">
               <Label className="text-sm font-semibold text-slate-700">Unit</Label>

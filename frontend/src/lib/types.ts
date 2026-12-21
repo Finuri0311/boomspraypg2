@@ -56,7 +56,6 @@ export interface Addition {
 export interface Usage {
   id: string;
   date: string;
-  week_no: number;
   unit_id: string;
   unit_code: string;
   oil_type_id: string;
@@ -107,6 +106,8 @@ export interface EvaluationRow {
   unit_id: string;
   unit_code: string;
   total: number;
+  oil_type_id?: string | null;
+  oil_type_name?: string | null;
 }
 
 export interface EvaluationOil {
@@ -129,7 +130,6 @@ export interface EvaluationData {
 export interface RecapRow {
   id: string;
   date: string;
-  week_no: number;
   unit_id: string;
   unit_code: string;
   oil_type_id: string;
